@@ -1,14 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Find studios within a radius of Baltimore City, MD using OpenStreetMap data.
- *
- * Usage:
- *   node find-baltimore-studios.js
- *   node find-baltimore-studios.js --radius-miles 30 --output studios.json --csv studios.csv
- *   node find-baltimore-studios.js --enrich-websites
- */
-
 const DEFAULT_CENTER = "Baltimore City, MD";
 const DEFAULT_RADIUS_MILES = 30;
 const MILES_TO_METERS = 1609.34;
@@ -77,9 +68,7 @@ async function writeExcelFile(outputPath, rows) {
   try {
     XLSX = await import("xlsx");
   } catch {
-    throw new Error(
-      'Excel export requires the "xlsx" package. Install with: npm install'
-    );
+    throw new Error('Excel export requires the "xlsx" package. Install with: npm install');
   }
 
   const workbook = XLSX.utils.book_new();
@@ -89,13 +78,9 @@ async function writeExcelFile(outputPath, rows) {
 }
 
 async function geocodePlace(placeName) {
-  const params = new URLSearchParams({
-    q: placeName,
-    format: "json",
-    limit: "1",
-  });
-
+  const params = new URLSearchParams({ q: placeName, format: "json", limit: "1" });
   const url = `https://nominatim.openstreetmap.org/search?${params.toString()}`;
+
   const response = await fetch(url, {
     headers: {
       "User-Agent": "StudiosFinder/1.0 (contact: local-script)",
@@ -181,13 +166,14 @@ async function tryWebsiteContactInfo(url) {
       headers: { "User-Agent": "StudiosFinder/1.0 (contact: local-script)" },
       redirect: "follow",
     });
+
     if (!res.ok) return { websiteEmails: [], websitePhones: [] };
 
     const html = await res.text();
-    const websiteEmails = extractEmails(html);
-    const websitePhones = extractPhones(html);
-
-    return { websiteEmails, websitePhones };
+    return {
+      websiteEmails: extractEmails(html),
+      websitePhones: extractPhones(html),
+    };
   } catch {
     return { websiteEmails: [], websitePhones: [] };
   }
@@ -223,17 +209,11 @@ function toCsv(rows) {
   return lines.join("\n");
 }
 
-async function main() {
-  const fs = await import("node:fs/promises");
-  const args = parseArgs(process.argv);
+async function findStudios({ center = DEFAULT_CENTER, radiusMiles = DEFAULT_RADIUS_MILES, enrichWebsites = false }) {
+  const geocodedCenter = await geocodePlace(center);
+  const radiusMeters = Math.round(radiusMiles * MILES_TO_METERS);
+  const query = overpassQuery(geocodedCenter.lat, geocodedCenter.lon, radiusMeters);
 
-  console.log(`Geocoding center: ${args.center}`);
-  const center = await geocodePlace(args.center);
-  const radiusMeters = Math.round(args.radiusMiles * MILES_TO_METERS);
-
-  console.log(`Searching for studios within ${args.radiusMiles} miles (${radiusMeters} meters)...`);
-
-  const query = overpassQuery(center.lat, center.lon, radiusMeters);
   const response = await fetch("https://overpass-api.de/api/interpreter", {
     method: "POST",
     body: query,
@@ -262,22 +242,17 @@ async function main() {
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const basePhone = normalizePhone(
-      tags.phone || tags["contact:phone"] || tags["telephone"] || ""
-    );
+    const basePhone = normalizePhone(tags.phone || tags["contact:phone"] || tags.telephone || "");
     const baseEmail = (tags.email || tags["contact:email"] || "").trim() || null;
     const website = tags.website || tags["contact:website"] || null;
 
     let websiteEmails = [];
     let websitePhones = [];
-    if (args.enrichWebsites && website) {
+    if (enrichWebsites && website) {
       const enriched = await tryWebsiteContactInfo(website);
       websiteEmails = enriched.websiteEmails;
       websitePhones = enriched.websitePhones;
     }
-
-    const lat = element.lat ?? element.center?.lat ?? null;
-    const lon = element.lon ?? element.center?.lon ?? null;
 
     results.push({
       business_name: name,
@@ -288,32 +263,48 @@ async function main() {
       phone: [basePhone, ...websitePhones].filter(Boolean).join(" | "),
       email: [baseEmail, ...websiteEmails].filter(Boolean).join(" | "),
       website: website || "",
-      latitude: lat,
-      longitude: lon,
+      latitude: element.lat ?? element.center?.lat ?? null,
+      longitude: element.lon ?? element.center?.lon ?? null,
       source: "OpenStreetMap/Overpass",
     });
   }
 
   results.sort((a, b) => a.business_name.localeCompare(b.business_name));
 
-  await fs.writeFile(args.output, JSON.stringify({
-    search_center: center,
-    radius_miles: args.radiusMiles,
+  return {
+    search_center: geocodedCenter,
+    radius_miles: radiusMiles,
     total_results: results.length,
     studios: results,
-  }, null, 2));
-
-  await fs.writeFile(args.csv, toCsv(results));
-  await writeExcelFile(args.excel, results);
-
-  console.log(`Done. Found ${results.length} studios.`);
-  console.log(`JSON: ${args.output}`);
-  console.log(`CSV:  ${args.csv}`);
-  console.log(`Excel:${args.excel}`);
-  console.log("Note: contact data depends on what businesses publish in OpenStreetMap and their websites.");
+  };
 }
 
-main().catch((err) => {
-  console.error(`Error: ${err.message}`);
-  process.exit(1);
-});
+async function runCli() {
+  const fs = await import("node:fs/promises");
+  const args = parseArgs(process.argv);
+
+  console.log(`Geocoding center: ${args.center}`);
+  const output = await findStudios({
+    center: args.center,
+    radiusMiles: args.radiusMiles,
+    enrichWebsites: args.enrichWebsites,
+  });
+
+  await fs.writeFile(args.output, JSON.stringify(output, null, 2));
+  await fs.writeFile(args.csv, toCsv(output.studios));
+  await writeExcelFile(args.excel, output.studios);
+
+  console.log(`Done. Found ${output.total_results} studios.`);
+  console.log(`JSON:  ${args.output}`);
+  console.log(`CSV:   ${args.csv}`);
+  console.log(`Excel: ${args.excel}`);
+}
+
+module.exports = { findStudios, toCsv, writeExcelFile };
+
+if (require.main === module) {
+  runCli().catch((err) => {
+    console.error(`Error: ${err.message}`);
+    process.exit(1);
+  });
+}

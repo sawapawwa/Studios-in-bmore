@@ -1,45 +1,61 @@
 # Studios-in-bmore
 
-JavaScript utility to find studios in a radius around Baltimore City, MD and export contact details.
+Find studios around Baltimore and export contact info (name, address, phone, email, website).
 
-## Script
+## Option 1: Easy Web Interface (recommended)
 
-`find-baltimore-studios.js`
+If command line feels confusing, use the browser UI.
 
-The script queries OpenStreetMap (Nominatim + Overpass) and returns:
-- business name
+### 1) Install dependencies
+
+```bash
+npm install
+```
+
+### 2) Start the app
+
+```bash
+npm start
+```
+
+### 3) Open in your browser
+
+Visit:
+
+```text
+http://localhost:3000
+```
+
+From the UI you can:
+- enter center location (default `Baltimore City, MD`)
+- choose radius in miles (default `30`)
+- optionally enrich phone/email from websites
+- view results in a table
+- download CSV or Excel
+
+## Option 2: Command Line
+
+```bash
+npm run cli -- --radius-miles 30 --excel studios-baltimore.xlsx
+```
+
+Other flags:
+- `--center "Baltimore City, MD"`
+- `--output studios-baltimore.json`
+- `--csv studios-baltimore.csv`
+- `--excel studios-baltimore.xlsx`
+- `--enrich-websites`
+
+## Output fields
+
+- business_name
 - address
-- email (if available)
-- phone (if available)
+- city
+- state
+- postcode
+- phone
+- email
 - website
-- coordinates
-
-## Setup
-
-Install Excel export dependency:
-
-```bash
-npm install xlsx
-```
-
-## Usage
-
-```bash
-node find-baltimore-studios.js
-```
-
-Optional flags:
-
-```bash
-node find-baltimore-studios.js \
-  --radius-miles 30 \
-  --output studios-baltimore.json \
-  --csv studios-baltimore.csv \
-  --excel studios-baltimore.xlsx \
-  --enrich-websites
-```
-
-### Notes
-- `--enrich-websites` attempts to extract emails and phone numbers from each business website when listed.
-- Contact data is only as complete as public data sources.
-- Excel export uses the `xlsx` package and writes a `.xlsx` file you can open directly in Microsoft Excel.
+- latitude
+- longitude
+- source

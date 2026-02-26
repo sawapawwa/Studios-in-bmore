@@ -1,0 +1,14 @@
+{
+  "name": "studios-in-bmore",
+  "version": "1.0.0",
+  "description": "Studio finder CLI + web UI for Baltimore area",
+  "main": "find-baltimore-studios.js",
+  "scripts": {
+    "start": "node studio-finder-ui.js",
+    "cli": "node find-baltimore-studios.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "xlsx": "^0.18.5"
+  }
+}
