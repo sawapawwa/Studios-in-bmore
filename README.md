@@ -14,6 +14,14 @@ The script queries OpenStreetMap (Nominatim + Overpass) and returns:
 - website
 - coordinates
 
+## Setup
+
+Install Excel export dependency:
+
+```bash
+npm install xlsx
+```
+
 ## Usage
 
 ```bash
@@ -27,9 +35,11 @@ node find-baltimore-studios.js \
   --radius-miles 30 \
   --output studios-baltimore.json \
   --csv studios-baltimore.csv \
+  --excel studios-baltimore.xlsx \
   --enrich-websites
 ```
 
 ### Notes
 - `--enrich-websites` attempts to extract emails and phone numbers from each business website when listed.
 - Contact data is only as complete as public data sources.
+- Excel export uses the `xlsx` package and writes a `.xlsx` file you can open directly in Microsoft Excel.

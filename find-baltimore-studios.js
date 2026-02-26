@@ -19,6 +19,7 @@ function parseArgs(argv) {
     radiusMiles: DEFAULT_RADIUS_MILES,
     output: "studios-baltimore.json",
     csv: "studios-baltimore.csv",
+    excel: "studios-baltimore.xlsx",
     enrichWebsites: false,
   };
 
@@ -36,6 +37,9 @@ function parseArgs(argv) {
         break;
       case "--csv":
         args.csv = argv[++i];
+        break;
+      case "--excel":
+        args.excel = argv[++i];
         break;
       case "--enrich-websites":
         args.enrichWebsites = true;
@@ -63,8 +67,25 @@ Options:
   --radius-miles <num>    Search radius in miles (default: ${DEFAULT_RADIUS_MILES})
   --output <file>         JSON output path (default: studios-baltimore.json)
   --csv <file>            CSV output path (default: studios-baltimore.csv)
+  --excel <file>          Excel output path (default: studios-baltimore.xlsx)
   --enrich-websites       Try to scrape email/phone from listed websites
   -h, --help              Show this help message\n`);
+}
+
+async function writeExcelFile(outputPath, rows) {
+  let XLSX;
+  try {
+    XLSX = await import("xlsx");
+  } catch {
+    throw new Error(
+      'Excel export requires the "xlsx" package. Install with: npm install'
+    );
+  }
+
+  const workbook = XLSX.utils.book_new();
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Studios");
+  XLSX.writeFile(workbook, outputPath);
 }
 
 async function geocodePlace(placeName) {
@@ -283,10 +304,12 @@ async function main() {
   }, null, 2));
 
   await fs.writeFile(args.csv, toCsv(results));
+  await writeExcelFile(args.excel, results);
 
   console.log(`Done. Found ${results.length} studios.`);
   console.log(`JSON: ${args.output}`);
   console.log(`CSV:  ${args.csv}`);
+  console.log(`Excel:${args.excel}`);
   console.log("Note: contact data depends on what businesses publish in OpenStreetMap and their websites.");
 }
 
